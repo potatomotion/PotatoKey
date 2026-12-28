@@ -104,7 +104,7 @@ def build(work):
         (resources / name).write_bytes((ROOT / name).read_bytes())
     (contents / "Info.plist").write_bytes(plistlib.dumps(dict(
         CFBundleName="PotatoKey Setup", CFBundleExecutable=exe.name, CFBundlePackageType="APPL",
-        CFBundleIdentifier="org.potatomotion.potatokey.setup", CFBundleShortVersionString=VERSION,
+        CFBundleIdentifier="cn.potatomotion.potatokey.setup", CFBundleShortVersionString=VERSION,
         CFBundleVersion=VERSION, CFBundleIconFile="Setup.icns", LSMinimumSystemVersion="13.0",
         CFBundleLocalizations=["zh-Hans", "en"], NSHighResolutionCapable=True,
         NSHumanReadableCopyright="PotatoKey · Copyright © 2026 Potato · GPL-3.0-or-later")))
