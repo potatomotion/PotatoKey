@@ -23,9 +23,9 @@
 
 - **国内推荐（直连秒下）**：前往官网下载 → **[potatomotion.cn/plugins](https://potatomotion.cn/plugins)**
 - **GitHub 备用下载**：前往 **[Releases 页面](https://github.com/potatomotion/PotatoKey/releases/latest)** 下载最新版安装包
-- **系统与版本要求**：Windows + **Blender 5.3 或更高版本**
+- **Blender 5.3 或更高版本**。Windows 使用安装程序。Apple Silicon Mac 可[本地构建离线安装器或手动安装 ZIP](potatokey-setup/macos/README.md)。自动更新仅支持 Windows。
 
-**第一次使用：**
+**第一次使用（Windows）：**
 1. 保存好当前工程并关闭 Blender。
 2. 运行安装程序，点击 **「安装」**。
 3. 打开 Blender，将任意编辑器切换到 **「时间线（Timeline）」**，点击顶栏的 **PotatoKey** 按钮即可打开（再点一次关闭）。
@@ -88,7 +88,9 @@ python potatokey-setup\package.py
 
 - **Official Website**: [potatomotion.cn/plugins](https://potatomotion.cn/plugins)
 - **GitHub Releases**: [Download Latest Installer](https://github.com/potatomotion/PotatoKey/releases/latest)
-- **Requirements**: Windows + **Blender 5.3 or newer**
+- **Blender 5.3 or newer** · [macOS (Apple Silicon)](potatokey-setup/macos/README.md) · Windows
+
+**Windows**
 
 1. Save your work and close Blender.
 2. Run the installer and click **Install**.
