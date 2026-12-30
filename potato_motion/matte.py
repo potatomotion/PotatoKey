@@ -107,6 +107,8 @@ def restore_source(ctx,ob,force=False):
             ob.hide_render=bool(track.evaluate(ctx.scene.frame_current_final))
     elif flags.get('render') and not protected_render(ob):ob.hide_render=False
     del ob[HIDDEN]
+    from . import OWN,setspan
+    if OWN in ob:setspan(ob,ob.pm_in,ob.pm_out)
 
 
 def apply(ctx,names,op,arg):

@@ -30,7 +30,11 @@ function Set-OldVersion($v) {
     # 旧版：拿现在的包改版本号，加一个新版没有的文件
     [void](New-Item -ItemType Directory -Force $addon)
     Copy-Item (Join-Path $here '..\potato_motion\*.py') $addon
-    $i = "$addon\__init__.py"; [IO.File]::WriteAllText($i, ([regex]'\(2,5,\d+\)').Replace([IO.File]::ReadAllText($i), $v, 1))
+    $i = "$addon\__init__.py"
+    $source = [IO.File]::ReadAllText($i)
+    $versionField = [regex]'(?<="version":)\(\d+,\d+,\d+\)'
+    if (!$versionField.IsMatch($source)) { throw '测试插件的 bl_info 中找不到版本号' }
+    [IO.File]::WriteAllText($i, $versionField.Replace($source, $v, 1))
     [IO.File]::WriteAllText("$addon\old_only.py", '# old')
 }
 

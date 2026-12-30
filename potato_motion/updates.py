@@ -52,10 +52,10 @@ def blocked():
     r=pm.runner
     if any(w.screen.is_animation_playing for w in bpy.context.window_manager.windows):
         return True
-    if pm.spatial.drag or pm.anchors.state or bpy.app.is_job_running('RENDER'):
+    if pm.spatial.drag or pm.anchors.state or pm.console.busy() or bpy.app.is_job_running('RENDER'):
         return True
     return bool(r and (r.drag or r.solo or r.popup or r.renaming or r.number_edit or
-                       r.search_edit is not None or r.editors or r.solo_resume))
+                       r.editors or r.solo_resume))
 
 
 class PM_OT_release(bpy.types.Operator):

@@ -6,6 +6,7 @@ import bpy, math, re
 from collections import defaultdict
 from contextlib import ExitStack
 import numpy as np
+from . import workarea
 
 LAST=1048573
 NUM=r'-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?'
@@ -332,7 +333,8 @@ def curve(undo,fc,clock,stepped=False,fixed=None):
         points['period']*=clock.r
         for i in np.flatnonzero(~keep)[::-1]:keys.remove(keys[int(i)],fast=True)
         write_points(fc,{name:values[keep].astype(np.float32).ravel() for name,values in points.items()})
-    for mod in fc.modifiers:modifier(undo,mod,clock)
+    from . import extras
+    for mod in extras(fc):modifier(undo,mod,clock)
 
 def modifier(undo,mod,clock):
     a,b=clock.back
@@ -442,8 +444,9 @@ def set_rate(render,fps):
 
 def preview(scene,fps):
     """Old and new length for the settings dialog."""
-    n=scene.frame_end-scene.frame_start+1
-    first,last=Clock(scene.frame_start,fps/rate(scene)).span(scene.frame_start,scene.frame_end)
+    a,b=workarea.comp(scene)
+    n=b-a+1
+    first,last=Clock(a,fps/rate(scene)).span(a,b)
     return n,last-first+1,n/rate(scene)
 
 
@@ -461,7 +464,7 @@ def convert(plan,fps,start=None,end=None):
             undo.callback(back)
             set_rate(s.render,fps if abs(rate(s)-base)<1e-4 else rate(s)*fps/base)
         # The stored rate decides, not the rounded number in the dialog.
-        clock=Clock(scene.frame_start,rate(scene)/base)
+        clock=Clock(workarea.comp(scene)[0],rate(scene)/base)
         rates={path:old[scene][i]/getattr(scene.render,name) for i,(path,name) in
                enumerate((('render.fps','fps'),('render.fps_base','fps_base')))}
         for s in plan.scenes:timeline(undo,s,clock,s==scene,start,end)
@@ -498,13 +501,15 @@ def convert(plan,fps,start=None,end=None):
                     if con.type=='ACTION' and con.action in done:
                         pair(undo,con,'frame_start','frame_end',clock.frame(con.frame_start),clock.frame(con.frame_end))
         for s in plan.scenes:sequence(undo,s,clock,order[s])
+        for col in {c for s in plan.scenes for c in s.collection.children_recursive}:
+            for tag in col.pm_tags:assign(undo,tag,'frame',clock.frame(tag.frame))
         settle(plan,clock.frame(scene.frame_current_final))
         undo.pop_all()
     return clock
 
 def layer(undo,ob,clock):
     """In and out points, layer markers and modifiers that count frames."""
-    from . import VIS,motion_tools,curves
+    from . import VIS,CLIPS,clips,motion_tools,curves
     tracks={}
     for tag in ob.pm_tags:assign(undo,tag,'frame',clock.frame(tag.frame))
     if ob.pm_span:
@@ -513,6 +518,10 @@ def layer(undo,ob,clock):
         for fc in curves(ob):
             if fc.data_path in VIS and [k.co.x for k in fc.keyframe_points]==[a-1,a,b+1]:
                 tracks[ob,fc.data_path]=(first-1,first,last+1)
+            if fc.data_path in VIS:
+                for mod in clips(fc):
+                    if mod.name==CLIPS[0]:assign(undo,mod,'frame_end',first-1/256)
+                    else:assign(undo,mod,'frame_start',last+1)
         assign(undo,ob,'pm_in',first)
         assign(undo,ob,'pm_out',last)
         if motion_tools.SOURCE in ob:
@@ -531,11 +540,19 @@ def layer(undo,ob,clock):
 
 def timeline(undo,s,clock,main,start,end):
     for marker in s.timeline_markers:assign(undo,marker,'frame',clock.frame(marker.frame))
-    first,last=clock.span(s.frame_start,s.frame_end)
+    work=workarea.stored(s)
+    first,last=clock.span(*workarea.comp(s))
     if main:first,last=first if start is None else start,last if end is None else end
     if last>LAST:raise ValueError('换算后超出了可用的帧范围')
-    pair(undo,s,'frame_start','frame_end',first,max(first,last))
-    pair(undo,s,'frame_preview_start','frame_preview_end',*clock.span(s.frame_preview_start,s.frame_preview_end))
+    last=max(first,last)
+    if work:
+        # The work area keeps its place in the retimed composition.
+        a,b=clock.span(s.frame_start,s.frame_end)
+        undo.callback(s.__setitem__,workarea.COMP,work)
+        s[workarea.COMP]=[first,last,a,b]
+        first,last=a,b
+    pair(undo,s,'frame_start','frame_end',first,last)
+    pair(undo,s,'frame_preview_start','frame_preview_end',*((first,last) if work else clock.span(s.frame_preview_start,s.frame_preview_end)))
     if not main:assign(undo,s,'frame_current',clock.frame(s.frame_current))
 
 def settle(plan,frame,subframe=0.):

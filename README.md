@@ -39,10 +39,12 @@
 - **熟悉的 AE 快捷键**：鼠标放在 PotatoKey 时间线上，按 `P / S / R / T` 分别查看位置、缩放、旋转、不透明度（加 `Shift` 叠加显示），`U` 看全部动画属性，`UU` 看改过的属性，`EE` 看表达式，`Alt + Shift + P/S/R/T` 直接打关键帧。
 - **修剪、分割与批量错帧**：拖动图层两端修剪出入点，`[` / `]` 移动入出点，`Alt + [` / `]` 修剪到播放头，`Ctrl + Shift + D` 从播放头分割；右键支持一键批量错帧。
 - **F9 缓动与独立复制曲线**：`F9` 缓动、`Shift + F9` 缓入、`Ctrl + Shift + F9` 缓出；`Ctrl + Alt + C / V` 只复制粘贴缓动曲线，不改动原数值；`Alt` 拖首尾帧等比例缩放关键帧间距。
-- **速度曲线 & 数值曲线**：按 `3` 切速度曲线、`2` 切数值曲线、`1` 回时间轴，`F` 适配选中内容。
+- **速度曲线 & 数值曲线**：按 `3` 切速度曲线、`2` 切数值曲线、`1` 回时间轴，`F` 适配选中内容。「智能适配」会把选中的曲线自动缩放到合适的高度。
 - **直接 K 不透明度**：选中模型或文字按 `T` 即可直接打不透明度关键帧，不用手动进着色器连节点。
 - **表达式**：按住 `Alt` 点击秒表打开表达式，支持 `wiggle`、`loopOut` 等常用表达式，并支持螺旋图标拖线关联属性。
 - **三维运动路径 & 27 点换锚点**：支持开启空间路径在 3D 视图直接拖弯轨迹、沿路径朝向；按 `Y` 弹出 27 点快速切换三维锚点（不跳位，按住 `Ctrl` 吸附顶点）。
+- **文字动画**：文字图层可以像 AE 那样逐字做位置、缩放、旋转、字距、填色等动画，自带预设，支持路径文字。
+- **侧栏和搜索条**：`Shift + N` 打开侧栏，放着曲线库、对齐、错帧和空对象；`Shift + Space` 打开搜索条，可以加效果、拍快照。
 - **拖线绑父级 & 模型遮罩**：直接从「父级」「遮罩」列拖螺旋图标到目标模型，支持交集/差集裁剪。
 
 > 配合 **[PotatoDrop](https://github.com/potatomotion/PotatoDrop)** 一起用：AE 里做好的动画一键传进 Blender 后，可直接在 PotatoKey 里继续调曲线和节奏。
@@ -104,10 +106,12 @@ python potatokey-setup\package.py
 - **Familiar AE Shortcuts**: `P / S / R / T` (with `Shift` to stack), `U` / `UU` / `EE`, and `Alt + Shift + P/S/R/T` to keyframe immediately.
 - **Trim, Split & Stagger**: Drag layer edges, `[` / `]`, `Alt + [` / `]`, `Ctrl + Shift + D` to split at playhead, and batch stagger keyframes/layers from the context menu.
 - **F9 Easing & Curve Copy/Paste**: `F9` / `Shift+F9` / `Ctrl+Shift+F9`, copy/paste easing curves only via `Ctrl+Alt+C / V`, and `Alt`-drag to stretch keyframe ranges.
-- **Speed & Value Graphs**: Press `3` for Speed Graph, `2` for Value Graph, `1` for Timeline, `F` to frame selection.
+- **Speed & Value Graphs**: Press `3` for Speed Graph, `2` for Value Graph, `1` for Timeline, `F` to frame selection. Auto Fit scales the selected curves to a comfortable height.
 - **Direct Opacity Keyframing**: Select any object/text, press `T`, and keyframe opacity without wiring shader nodes by hand.
 - **Expressions**: `Alt`-click the stopwatch for common expressions like `wiggle()` and `loopOut()`, or pick-whip properties together.
 - **3D Motion Paths & 27-Point Anchor**: Bend spatial paths in the 3D Viewport with auto-orient, and press `Y` to move the 3D anchor without shifting object position.
+- **Text Animation**: Animate text layers letter by letter, as in After Effects: position, scale, rotation, tracking, fill and more, with presets and text on a path.
+- **Sidebar & Quick Search**: `Shift + N` opens curves, align, stagger and nulls. `Shift + Space` adds effects and takes snapshots.
 - **Pick-Whip Parenting & 3D Mattes**: Drag pick-whips to parent layers or clip objects with intersection/difference mattes.
 
 Works great alongside **[PotatoDrop](https://github.com/potatomotion/PotatoDrop)** (Illustrator / After Effects / Blender bridge).

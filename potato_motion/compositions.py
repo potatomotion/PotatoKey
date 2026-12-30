@@ -229,8 +229,7 @@ def new_scene(parent,name,group=None):
         scene.collection.children.link(col)
         scene[ROOT]=col
         scene.world=parent.world
-        scene.frame_end=parent.frame_end
-        scene.frame_start=parent.frame_start
+        workarea.set_comp(scene,*workarea.comp(parent))
         for key in ('engine','resolution_x','resolution_y','resolution_percentage','pixel_aspect_x',
                     'pixel_aspect_y','fps','fps_base','film_transparent'):
             setattr(scene.render,key,getattr(parent.render,key))
@@ -263,11 +262,16 @@ def instance(scene,destination):
 
 
 def whole_folders(ctx,objects):
-    """Outermost groups selected with everything in them."""
-    from . import folders
+    """Outermost groups selected with everything in them.
+
+    The collection everything lies in only counts when its own row was selected."""
+    from . import folders,runner
     found,inside=[],set()
-    for node in folders.display(ctx).walk():
-        if node.ob or not node.uid or node.uid in inside:continue
+    tree=folders.display(ctx)
+    base=folders.home(ctx,tree)
+    picks=runner.folder_picks if runner else ()
+    for node in tree.walk():
+        if node.ob or not node.uid or node.uid in inside or node.col==root(ctx.scene) or node is base and node.uid not in picks:continue
         members=set(node.col.all_objects)
         if members and members<=objects:
             found.append(node)
@@ -374,6 +378,7 @@ def from_group(ctx,folder,name=None):
         col.instance_offset=offset
         col.name=title
         raise
+    carry_tags(col,ob)
     ctx.view_layer.update()
     folders.permute(ctx.scene,[ob.session_uid if u==folder.uid else u for u in uids])
     return ob
@@ -405,6 +410,7 @@ def to_group(ctx,ob):
     folders.writable(home)
     node=folders.find(ctx,ob.session_uid)
     uids=[col.session_uid if k is node else k.uid for k in (node.above or node.folder).kids]
+    carry_tags(ob,col)
     bpy.data.objects.remove(ob,do_unlink=True)
     home.children.link(col)
     del col[TAG]
@@ -474,7 +480,7 @@ def shortcut(e):
     if e.type=='TAB':return 'tree'
 
 
-from . import language, timing
+from . import language, timing, workarea
 
 class PM_Composition(bpy.types.Operator):
     bl_idname='pm.composition'
@@ -508,12 +514,12 @@ class PM_Composition(bpy.types.Operator):
             if not self.resume:
                 self.title='合成' if self.kind=='new' else s.name
                 self.width,self.height=s.render.resolution_x,s.render.resolution_y
-                self.start,self.end=s.frame_start,s.frame_end
+                self.start,self.end=workarea.comp(s)
                 self.fps=s.render.fps/s.render.fps_base
                 from . import layout_setting
                 self.keep=layout_setting(ctx.preferences,'keep_timing')
             if self.kind=='trim':
-                if not s.use_preview_range or s.frame_preview_start<0:
+                if not s.use_preview_range:
                     self.report({'WARNING'},'请先设置有效的预览工作区')
                     return {'CANCELLED'}
                 self.start,self.end=s.frame_preview_start,s.frame_preview_end
@@ -562,7 +568,7 @@ class PM_Composition(bpy.types.Operator):
         if not self.retiming(s):return
         en=language.current(ctx)=='EN'
         old,new,seconds=timing.preview(s,self.fps)
-        fixed=(self.start,self.end)!=(s.frame_start,s.frame_end)
+        fixed=(self.start,self.end)!=workarea.comp(s)
         if not self.keep:
             now=self.end-self.start+1
             text=(f'{old} frames, {seconds:.2f} s → {now/self.fps:.2f} s. Speed changes.' if en
@@ -601,9 +607,9 @@ class PM_Composition(bpy.types.Operator):
 
     def range(self,s):
         """Typed ends win. An end left alone follows the new rate."""
-        first,last=timing.Clock(s.frame_start,self.fps/timing.rate(s)).span(s.frame_start,s.frame_end)
-        return (self.start if self.start!=s.frame_start else first,
-                self.end if self.end!=s.frame_end else last)
+        a,b=workarea.comp(s)
+        first,last=timing.Clock(a,self.fps/timing.rate(s)).span(a,b)
+        return self.start if self.start!=a else first,self.end if self.end!=b else last
 
     def retime(self,ctx):
         from . import runner
@@ -623,8 +629,7 @@ class PM_Composition(bpy.types.Operator):
         if abs(self.fps-s.render.fps/s.render.fps_base)>.0001:
             s.render.fps=round(self.fps)
             s.render.fps_base=s.render.fps/self.fps
-        s.frame_start=self.start
-        s.frame_end=self.end
+        if (self.start,self.end)!=workarea.comp(s):workarea.set_comp(s,self.start,self.end)
 
     def execute(self,ctx):
         from . import runner
@@ -645,13 +650,12 @@ class PM_Composition(bpy.types.Operator):
                     if self.retiming(s) and self.keep:
                         self.retime(ctx)
                         self.fps=timing.rate(s)
-                        self.start,self.end=s.frame_start,s.frame_end
+                        self.start,self.end=workarea.comp(s)
                     layout_setting(ctx.preferences,'keep_timing',self.keep)
                     if s.name!=self.title:s.name=self.title.strip()
                     self.settings(s)
                 else:
-                    s.frame_start=self.start
-                    s.frame_end=self.end
+                    workarea.set_comp(s,self.start,self.end)
                 runner.zoom(s)
                 runner.redraw_views()
                 return {'FINISHED'}
@@ -697,6 +701,17 @@ class SharedTiming(ValueError):pass
 def blank_menu(menu,ctx):
     for label,cmd in (('合成设置…    Ctrl K','settings'),('新建合成…    Ctrl N','new'),('合成层级    Tab','tree')):
         menu.layout.operator('pm.command',text=label).cmd='comp:'+cmd
+    from . import marker_label
+    menu.layout.separator()
+    menu.layout.operator('pm.command',text=marker_label(ctx.scene)).cmd='marker'
+
+
+def carry_tags(source,target):
+    """A folder that becomes a layer, or the other way round, keeps its markers."""
+    for tag in source.pm_tags:
+        new=target.pm_tags.add()
+        new.name,new.frame,new.color=tag.name,tag.frame,tag.color
+    source.pm_tags.clear()
 
 
 def menu(menu,ctx):

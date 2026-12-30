@@ -202,6 +202,25 @@ _EN=dict(line.split('|',1) for line in """
 数值|Value
 速度|Speed
 适配|Frame All
+智能适配|Auto Fit
+曲线显示高度|Graph Height
+联调|Link Edits
+连续|Continuous
+独立手柄|Free Handles
+仅看当前曲线|Isolate Active Curve
+联调选中手柄|Edit Selected Handles Together
+单独调节手柄|Edit Handles Separately
+平滑选中衔接点|Smooth Selected Joints
+断开选中衔接点|Separate Selected Handles
+没有需要调整的中间关键帧|No eligible interior keys to change
+请先选择一条曲线|Select a curve first
+自动调整曲线高度，保持时间范围。选中一个点看前后两段，选中多个点看选区|Fit the height while keeping the time range. Select one key for both adjacent segments or several for the selected range
+曲线显示高度、独显、手柄联调与连续性|Graph height, isolation, linked edits and continuity
+只显示当前曲线，再点一次恢复|Show the active curve only. Click again to restore all curves
+拖动所选关键帧的同侧手柄，按各段时长同步调整|Drag handles on the same side of selected keys in proportion to each interval
+平滑所选中间关键帧，拖动一侧时另一侧跟随|Smooth selected interior keys so the opposite handles follow
+分开所选中间关键帧的两侧手柄|Separate the handles on selected interior keys
+平滑所选中间关键帧，再点一次分开手柄|Smooth selected interior keys. Click again to separate the handles
 返回上级|Back
 合成|Composition
 图层|Layers
@@ -427,6 +446,10 @@ _EN=dict(line.split('|',1) for line in """
 设置父级|Set Parent
 批量错帧|Stagger Layers
 编辑标记|Edit Marker
+添加标记…|Add Marker…
+编辑标记…|Edit Marker…
+添加或编辑标记|Add or edit marker
+Shift 8   ·   小键盘 *|Shift 8   ·   Numpad *
 切换工作区|Toggle Work Area
 显示全部时间|Show Full Range
 清除图层独显|Clear Layer Solo
@@ -473,7 +496,7 @@ _EN=dict(line.split('|',1) for line in """
 合并维度|Join Dimensions
 连续手柄（对齐切线）|Continuous Handles
 连续速度（出速跟随入速）|Continuous Speed
-已在这里断开连续速度|Continuous speed is off here
+旁边那段没有动，这里连不上|The next segment stands still
 数值曲线|Value Graph
 速度曲线|Speed Graph
 自动适配高度|Auto Fit Height
@@ -485,6 +508,8 @@ _EN=dict(line.split('|',1) for line in """
 返回时间轴|Back to Timeline
 曲线|Curve
 影响|Influence
+重置|Reset
+角度|Angle
 峰值|Peak
 拖圆点移帧|Drag dot to retime
 帧|f
@@ -569,7 +594,6 @@ _EN=dict(line.split('|',1) for line in """
 结束帧|End Frame
 帧率|Frame Rate
 间隔帧数|Frame Offset
-留空删除当前帧标记|Leave empty to remove marker
 按名称依次偏移选中对象及动画|Stagger selected objects and keys by name
 数值列位置 / 数值间距|Value Column / Spacing
 拖动分隔线 / 右键表头|Drag divider / Right-click header
@@ -621,8 +645,8 @@ _EN=dict(line.split('|',1) for line in """
 复制 / 粘贴关键帧|Copy / Paste Keys
 只复制 / 粘贴缓动曲线|Copy / Paste Easing
 只复制 / 粘贴数值|Copy / Paste Values
-多层同步复制|Multi-Layer Copy
-框选关键帧或多选图层，粘贴回各自原层|Select keys or layers to paste in place
+贴到别的图层|Paste to Other Layers
+选中目标图层再粘贴，多层按列表顺序对应|Select the target layers, matched in list order
 等比例伸缩选中帧|Scale Selected Keys
 拖动首帧或尾帧|Drag first or last key
 创建居中锚点|Center Anchor
@@ -635,8 +659,13 @@ _EN=dict(line.split('|',1) for line in """
 双击中间关键帧|Double-click interior key
 曲线移动 / 限制方向|Move / Constrain
 或|or
-曲线精调 / 吸附时间|Precision / Snap
+曲线点吸附：水平、垂直、别的点、刻度|Snap Points: Level, Upright, Points, Ruler
+曲线点精调 / 只吸附时间|Fine Points / Snap Time Only
+拖动中按 Alt / Ctrl|Alt / Ctrl While Dragging
+Shift 拖动|Shift Drag
 上下左右拖动画面|Pan Layers and Time
+左右拉时间长短 / 上下拉行高|Stretch Time / Row Height
+按住 Ctrl 中键|Ctrl MMB Drag
 按住中键|MMB Drag
 曲线平移 / 缩放|Pan / Zoom
 中键|MMB
@@ -752,6 +781,8 @@ _EN=dict(line.split('|',1) for line in """
 标记已改变，请重新选择|Marker changed. Reselect it.
 视图|View
 播放 / 停止|Play / Stop
+暂停播放|Pause Playback
+左键单击时间线|Left-click the timeline
 跳到入点 / 出点|Go to In / Out
 预览范围起点 / 终点|Set Preview Start / End
 预览所选图层范围|Preview Active Layer Range
@@ -782,6 +813,318 @@ _EN=dict(line.split('|',1) for line in """
 该通道只有一帧，没有缓动曲线|A single key has no easing
 目标通道至少需要两个关键帧|Target needs at least two keys
 请先解锁并启用动画通道|Unlock and enable the channel first
+无颜色|No Color
+分组显示|Group Visibility
+分组颜色|Group Color
+删除分组|Delete Group
+剪切分组|Cut Group
+复制分组|Copy Group
+原位复制分组|Duplicate Group in Place
+新建分组|New Group
+取消独显|Unsolo
+分组入点|Group In
+分组出点|Group Out
+拖动修剪整组的开头|Drag to trim the start of the group.
+拖动修剪整组的结尾|Drag to trim the end of the group.
+左右拖动整组，拖两端改长度|Drag to move the group. Drag an end to trim it.
+单击选中整组，双击改名，上下拖改顺序，右键打开菜单|Click to select, double-click to rename, drag to reorder. Right-click for more.
+不能把分组放进自己里面|A group cannot go inside itself
+分组里还有没显示的图层，没有删除|The group still holds hidden layers. Not deleted.
+个图层没有完全跟着动|layers did not fully follow
+条属性目标图层用不上，已跳过|channels do not fit the target and were skipped
+找不到原图层，请选择要粘贴到的图层|Source layer is gone. Select a target layer
+目标图层没有这个属性|The target layer lacks this property
+目标通道已有表达式|The target channel has an expression
+两个图层共用同一份数据|Both layers share this data
+复制了|Copied keys of
+个图层的关键帧，请选择|layers. Select
+个图层再粘贴|layers, then paste
+个图层整段在播放头另一边，没有修剪|layers lie wholly past the playhead and were not trimmed
+请在物体模式切换独显|Switch solo in Object Mode
+移动整组 / 改整组长度|Move Group / Trim Group
+拖动分组条身 / 两端|Drag Group Strip / Ends
+已加到|Added to
+个图层|layers
+个不支持此效果|do not support this effect
+个图层没有移动|layers did not move
+曲线库无法写入|Cannot save the curve shelf
+修改效果|Edit Effect
+开关效果|Toggle Effect
+添加效果|Add Effect
+快捷搜索效果|Quick Effect Search
+加到所有选中的图层|Add to every selected layer
+添加效果，Shift 空格打开快捷搜索|Add an effect. Shift Space opens quick search.
+这个图层不能使用此效果|This layer cannot use this effect
+这个参数不能打关键帧|This setting cannot be keyed
+插帧失败|Could not insert a key
+收起更多参数|Fewer Settings
+更多参数|More Settings
+不使用|None
+未选择|None
+整个效果恢复默认|Reset Effect
+恢复默认值|Reset to Default
+删除效果|Delete Effect
+停用效果|Disable Effect
+启用效果|Enable Effect
+上移|Move Up
+下移|Move Down
+调整效果顺序|Reorder Effects
+合成、灯光、摄像机和空对象不能加效果|Compositions, lights, cameras and nulls cannot have effects
+这个 Blender 版本里没有此效果|This Blender version does not have this effect
+节点组已改变，请重新搜索|The node group changed. Search again.
+效果已改变，请重新选择|The effect changed. Select it again.
+这个选项不能用在这里|This option cannot be used here
+没有找到，换个词试试|Nothing found. Try another word.
+没有可选的内容|Nothing to choose from
+效果开关|Effect Switch
+单击展开或收起参数，右键调整顺序或删除|Click to show or hide settings. Right-click to reorder or delete.
+单击启用或停用这个效果|Click to enable or disable this effect.
+标准缓动|Standard
+快出慢收|Fast Out
+慢出快收|Fast In
+中段爆发|Mid Burst
+柔和减速|Soft Out
+柔和加速|Soft In
+冲过再回|Overshoot
+先退再冲|Anticipate
+匀速|Linear
+曲线数值无效|Invalid curve values
+请输入四个数，例如 0.28, 0, 0, 1|Enter four numbers, e.g. 0.28, 0, 0, 1
+请先选中一段曲线两头的关键帧|Select the keys at both ends of a segment
+这一段不是贝塞尔曲线，不能存|This segment is not a Bezier curve
+请先选中关键帧，再点应用|Select keyframes, then click Apply
+请先启用路径的自由移动|Enable free move for the path first
+位置由表达式控制|Location is driven by an expression
+位置曲线已锁定|Location curve is locked
+至少选 2 个图层，或同一层的 2 条属性|Select 2 layers, or 2 properties of one layer
+空对象|Null
+图层在镜头后面，请先把它移到镜头前|The layer is behind the camera. Move it in front first.
+请回到物体模式|Return to Object Mode
+图层已在目标位置|Layers already in place
+场景里还没有活动摄像机|The scene has no active camera
+选中的图层还没有关键帧|The selected layers have no keyframes
+关键帧错帧|Stagger Keys
+均分至少选 3 个图层|Select at least 3 layers to distribute
+均分图层|Distribute Layers
+对齐图层|Align Layers
+世界|World
+基准|Ref
+原点|Origin
+选区|Selection
+居中|Center
+等距|Gaps
+水平|Horiz.
+垂直|Vert.
+远近|Depth
+最近|Near
+最远|Far
+左侧|Left
+右侧|Right
+前侧|Front
+后侧|Back
+底部|Base
+顶部|Top
+三轴居中|Center XYZ
+效果预览|Preview
+位置轴已锁定|Position axis locked
+父级变换不可逆|Parent transform is not invertible
+请先取消选择活动摄像机|Deselect the active camera first
+请先取消选择基准物体的父级|Deselect the reference parent first
+没有活动摄像机，请切换到世界|No active camera. Switch to World.
+画面基准需要摄像机|Frame alignment needs a camera
+无法等距排列，请检查物体范围|Cannot evenly space these bounds
+画面|Frame
+所选整体|Selection
+最后选中|Active
+世界原点|World Origin
+镜头|Camera
+左对齐|Align Left
+水平居中|Center Horizontally
+右对齐|Align Right
+正中心|Center
+顶对齐|Align Top
+垂直居中|Center Vertically
+底对齐|Align Bottom
+靠前对齐（纵深）|Align Front (Depth)
+纵深居中|Center in Depth
+靠后对齐（纵深）|Align Back (Depth)
+水平均分|Distribute Horizontally
+垂直均分|Distribute Vertically
+起点都对到播放头|Start all at the playhead
+往下依次延后|Later down the list
+往上依次延后|Later up the list
+随机错开|Stagger randomly
+一个空对象绑定所选图层|One Null for Selected
+每个图层各绑一个空对象|One Null per Layer
+每层各绑一个空对象|One Null per Layer
+新建空对象并绑定|New Null, Parented
+对齐到|Align to
+方向|View
+错帧|Stagger
+只动关键帧|Keys only
+曲线库|Curves
+对齐与错帧|Align and Stagger
+对齐|Align
+选中关键帧后点一条曲线就套上|Select keys, then click a curve to apply it
+只移动关键帧，图层条不动|Move keyframes only. Layer bars stay.
+选中关键帧时，错帧只动选中的关键帧|With keys selected, only those keys move
+拖动手柄，Shift 吸附整格|Drag the handle. Shift snaps to the grid.
+点一下可以直接输入四个数|Click to type four numbers
+套用|Apply
+把这条曲线套到选中的关键帧|Apply this curve to the selected keys
+读取|Read
+从选中的关键帧读出曲线|Read the curve from the selected keys
+存入|Save
+把这条曲线存进右边|Save this curve to the shelf
+把左边的曲线存进来|Save the curve on the left here
+单击套用，右键改名、覆盖或删除|Click to apply. Right-click to rename, replace or delete.
+间隔多少帧，左右拖或点一下输入|Frames between items. Drag, or click to type.
+先选图层|Select layers first
+改名|Rename
+用左边的曲线覆盖|Replace with Current Curve
+删除这条曲线|Delete Curve
+往前移|Move Earlier
+往后移|Move Later
+曲线库 · 存放和套用常用曲线（C）|Curves · Store and apply your easing (C)
+对齐、错帧、绑定空对象（D）|Align, stagger and bind nulls (D)
+缓起缓停|Ease
+快起慢停|Fast to Slow
+慢起快停|Slow to Fast
+中间急冲|Middle Rush
+急起缓停|Burst, Soft Stop
+缓起急停|Soft Start, Snap
+贴着画面的边和中心|Edges and centre of the picture
+选中的图层之间|Among Selected
+以它们合起来的范围为准|Within their shared bounds
+最后选中的图层|Last Selected
+白框那个不动，其他的过来对它|The outlined one stays put
+场景的正中心|Centre of the scene
+对齐起点|Same Start
+从上往下|Top Down
+从下往上|Bottom Up
+随机|Random
+共用一个|Shared
+每层各一个|One Each
+起步|Start
+已停用|Disabled
+不渲染|Not Rendered
+停用分组|Disable Group
+启用分组|Enable Group
+渲染时隐藏|Hide in Renders
+渲染时显示|Show in Renders
+这是合成的主集合，不能单独处理|This is the composition's main collection
+到达|End
+储存|Save
+应用|Apply
+撤销|Undo
+已删除|Deleted
+顶边|Top
+底边|Bottom
+左边|Left
+右边|Right
+左右居中|Center X
+正中间|Center
+上下居中|Center Y
+左右间距相等|Even Gaps X
+上下间距相等|Even Gaps Y
+对齐到哪里|Align to
+离镜头远近|Distance to camera
+跟最近的|Nearest
+取中间|Middle
+跟最远的|Farthest
+每层间隔|Offset per layer
+移动整个图层|Move Layers
+只移动关键帧|Move Keys Only
+拍一张快照|Take a snapshot
+看快照|Snapshots
+导出当前画面|Export this picture
+设置|Settings
+在设置里给数字键 1–9 选常用效果|Assign effects to keys 1–9 in Settings
+数字键|Key
+从数字键移除|Remove from Number Key
+隐藏这个效果|Hide This Effect
+效果搜索设置|Effect Search Settings
+快照位置|Snapshot Folder
+快照用完整分辨率|Full Resolution Snapshots
+备份设置|Backup
+导出|Export
+导入|Import
+恢复默认|Restore Defaults
+数字键 1–9|Number Keys 1–9
+隐藏的效果，点一下恢复|Hidden effects. Click to show again.
+这不是效果搜索的设置文件|This is not an effect search settings file
+对齐 · 摄像机画面或世界 XYZ 轴（D）|Align · Camera or world XYZ (D)
+错帧 · 让图层依次先后开始|Stagger · Start layers one after another
+空对象 · 新建并绑定所选图层|Null · New null for the selected layers
+搜索效果|Search effects
+曲线|Curves
+速度曲线|Speed Graph
+展开 / 收起右侧栏|Show / Hide Sidebar
+保存当前画面为 PNG…|Save Picture as PNG…
+复制当前画面|Copy Picture
+画面已复制|Picture copied
+请先打开一个三维视图|Open a 3D view first
+这张快照被别的软件改过，读不出来|This snapshot was changed by another app and cannot be read
+把三维视图拉大一点，才放得下快照窗口|Enlarge the 3D view to fit the snapshot window
+快照|Snapshot
+现在|Now
+还没有快照，点搜索条上的相机拍一张|No snapshots yet. Click the camera on the search bar.
+第|Frame
+跳到这一帧|Go to Frame
+文字动画|Text Animation
+源文本|Source Text
+动画|Animate
+添加|Add
+高级|Advanced
+更多选项|More Options
+路径选项|Path Options
+停用|Turn Off
+启用|Turn On
+复制一份|Duplicate
+移除全部文字动画|Remove All Text Animation
+删除这个属性|Remove This Property
+添加文字动画|Add Text Animation
+开关文字动画|Toggle Text Animation
+源文本关键帧|Source Text Key
+移除文字动画|Remove Text Animation
+删除属性|Remove Property
+复制文字动画|Duplicate Text Animation
+调整顺序|Reorder
+删除文字动画|Delete Text Animation
+修改表达式|Edit Expression
+正方形|Square
+上斜坡|Ramp Up
+下斜坡|Ramp Down
+三角形|Triangle
+圆形|Round
+平滑|Smooth
+字符|Characters
+不包含空格的字符|Characters Excluding Spaces
+词|Words
+行|Lines
+相加|Add
+相减|Subtract
+相交|Intersect
+最小值|Min
+最大值|Max
+差值|Difference
+百分比|Percentage
+索引|Index
+全部|All
+之前和之后|Before & After
+之前|Before
+之后|After
+保留大小写及数字|Preserve Case & Digits
+完整的 Unicode|Full Unicode
+中心|Center
+填充在描边之上|Fill Over Stroke
+描边在填充之上|Stroke Over Fill
+文字动画只能加在文字图层上|Text animation needs a text layer
+请先退出文字编辑|Leave text editing first
+动画制作工具已改变，请重试|The animator changed. Try again.
+单击展开或使用，右键复制、重命名或删除|Click to open or use. Right-click to duplicate, rename or delete.
+复制|Copy
+存为 PNG…|Save as PNG…
 """.strip().splitlines())
 
 for key,val in zip(
@@ -797,8 +1140,10 @@ def english(label):
     if not _HAN.search(label):return label
     if '    ' in label:
         return ''.join(part if part.isspace() else english(part) for part in re.split(r'( {4,})',label))
-    if label.startswith('粘贴回原图层（'):
-        return 'Paste to Layers ('+label.partition('（')[2].split(' ')[0]+')'
+    count=re.match(r'\d+ ',label)
+    if count and label[count.end():] in _EN:return count[0]+_EN[label[count.end():]]
+    if label.startswith('粘贴关键帧（'):
+        return 'Paste Keys ('+label.partition('（')[2].split(' ')[0]+')'
     if label.endswith('…'):return english(label[:-1])+'…'
     return _HAN.sub(lambda m:_EN.get(m[0],m[0]),label)
 

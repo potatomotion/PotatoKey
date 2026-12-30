@@ -7,7 +7,7 @@ import bpy
 from bpy.props import BoolProperty, FloatProperty, CollectionProperty, StringProperty
 from . import motion_tools as mt, expressions as fx
 from . import (CHANNEL_ERRORS, animated, props, factor, refresh, update_graph_curve,
-               speed_tangent, tangent_rate, tangent_influence, continuous, shape,
+               speed_tangent, tangent_rate, tangent_influence, continuous, bound, CORNER, PLAIN_AMPLITUDE, shape,
                vector_property, RelatedCurve, additional_groups, layer_props, describe_channel)
 from .language import native
 
@@ -123,10 +123,11 @@ def write_speed(fc,j,before,row,unit):
         segments.add(seg)
     if not segments:return
     k=keys[j]
-    if row.linked:
-        if row.incoming and (k.co.y-keys[j-1].co.y)*(keys[j+1].co.y-k.co.y)<0:
-            raise ValueError('转向点请使用零速度或取消连续')
-        k.handle_left_type=k.handle_right_type='ALIGNED'
+    # Where the value turns back only the speed can be shared, not the direction.
+    turning=row.linked and row.incoming and (k.co.y-keys[j-1].co.y)*(keys[j+1].co.y-k.co.y)<0
+    if turning:k.amplitude=CORNER
+    elif k.amplitude==CORNER:k.amplitude=PLAIN_AMPLITUDE
+    if row.linked and not turning:k.handle_left_type=k.handle_right_type='ALIGNED'
     update_graph_curve(fc,segments)
     fc.id_data.update_tag()
 
@@ -151,7 +152,7 @@ class PM_Velocity(bpy.types.Operator):
                 if not (a or b):raise ValueError('孤立关键帧没有相邻曲线')
                 if a:row.incoming,row.left=a
                 if b:row.outgoing,row.right=b
-                row.linked=bool(a and b and continuous(keys[j]))
+                row.linked=bool(a and b and bound([(fc,j)]))
                 self.orig.append(((row.incoming,row.left) if a else None,(row.outgoing,row.right) if b else None,row.linked))
             self.frame=data[j][0][0]
             self.unit_label=('%/s' if factor(*ch[1:])==100 else '°/s' if factor(*ch[1:])>1 else native('单位/秒'))
@@ -270,7 +271,8 @@ def layer_clipboard(view,ctx,op):
         sources={o.name:comps.source(o).session_uid for o in objects if comps.source(o)}
         # Library append recursively duplicates external objects, including driver targets.
         external={ob.name:ob.session_uid for ob in bpy.data.objects if ob not in selected and ob.name in src_names}
-        layer_clip=(tmp,path,rows,sources,external)
+        from . import folders
+        layer_clip=(tmp,path,rows,sources,external,folders.blueprint(view,ctx))
         clip_kind='layers'
         mark_copy()
         bridge=potatodrop()
@@ -282,7 +284,7 @@ def layer_clipboard(view,ctx,op):
             view.delete_layers(ctx)
             if any(n in scene.objects for n in names):raise ValueError('剪切未完成，已保留复制内容')
         return
-    tmp,path,rows,sources,external=layer_clip
+    tmp,path,rows,sources,external,plans=layer_clip
     from . import compositions as comps
     collections={s.session_uid:comps.root(s) for s in bpy.data.scenes if s.session_uid in sources.values()}
     order=[o.name for o in mt.layer_order(scene.objects,scene)]
@@ -332,9 +334,12 @@ def layer_clipboard(view,ctx,op):
         if opened:view.opened.add(ob.name)
         if closed:view.transform_closed.add(ob.name)
         view.axes.update((ob.name,p) for p in axes)
+    from . import folders
+    made=folders.rebuild(ctx,plans,dict(zip((row[0] for row in rows),names)),collection)
     view.search=''
     view.apply_layer_selection(ctx,names)
-    view.reveal=True
+    folders.pick(view,made)
+    view.reveal=not made
     bpy.ops.ed.undo_push(message='PotatoKey · '+native('粘贴图层'))
     view.redraw_views()
 
@@ -343,6 +348,8 @@ def duplicate(view,ctx,unpack=None):
     if ctx.mode!='OBJECT' or ctx.screen.is_animation_playing or view.solo:
         raise ValueError('请停止播放、退出独显并回到物体模式')
     s=ctx.scene
+    from . import folders
+    plans=folders.blueprint(view,ctx) if not unpack else []
     if unpack:
         from mathutils import Matrix
         from . import curves
@@ -470,8 +477,10 @@ def duplicate(view,ctx,unpack=None):
         if ob.name in view.transform_closed:view.transform_closed.add(new.name)
         if ob.name in view.extra:view.extra.add(new.name)
         view.axes.update((new.name,p) for n,p in tuple(view.axes) if n==ob.name)
+    made=folders.rebuild(ctx,plans,{o.name:c.name for o,c in copies.items()})
     view.apply_layer_selection(ctx,[o.name for o in copies.values()])
-    view.reveal=True
+    folders.pick(view,made)
+    view.reveal=not made
     bpy.ops.ed.undo_push(message='PotatoKey · '+native('解除预合成' if unpack else '原位复制图层'))
     view.redraw_views()
 
@@ -483,9 +492,21 @@ class SwitchStroke:
         self.last=y
         self.old={}
         self.solo=set(view.solo)
-        self.rows=[(b,b+h,arg[1]) for _,b,_,h,arg in view.hit if arg[0]==kind]
-        self.want=not self.get(ctx.scene.objects[name])
-        self.visit(view,ctx,view.targets(ctx,name))
+        # Folder rows carry a number, layer rows a name.
+        self.rows=[(b,b+h,arg[1]) for _,b,_,h,arg in view.hit if arg[0] in (kind,'folder_'+kind)]
+        self.done=set()
+        if isinstance(name,str):
+            self.want=not self.get(ctx.scene.objects[name])
+            self.visit(view,ctx,view.targets(ctx,name))
+            return
+        from . import folders
+        node=next(n for n in folders.current(view,ctx).walk() if n.uid==name)
+        picks=folders.chosen(view,ctx)
+        if kind=='eye':self.want=not node.layer.hide_viewport
+        else:
+            states=[self.get(ob) for ob in node.members() if kind=='solo' or ob.is_editable]
+            self.want=not (states and all(states))
+        self.visit(view,ctx,[f.uid for f in picks] if any(f.uid==name for f in picks) else [name])
 
     def get(self,ob):
         if self.kind=='solo':return ob.session_uid in self.solo
@@ -494,6 +515,7 @@ class SwitchStroke:
 
     def visit(self,view,ctx,names,cancel=False):
         chosen=set(view.solo)
+        names=self.expand(view,ctx,names,cancel)
         for name in names:
             ob=ctx.view_layer.objects.get(name)
             if not ob or not cancel and name in self.old:continue
@@ -509,10 +531,28 @@ class SwitchStroke:
         view.native_selection=view.selection_state(ctx)
         view.redraw_views()
 
+    def expand(self,view,ctx,names,cancel):
+        """Names behind folder rows. A folder's eye is a switch of its own."""
+        uids=[n for n in names if not isinstance(n,str)]
+        if not uids:return names
+        from . import folders
+        nodes={n.uid:n for n in folders.current(view,ctx).walk() if not n.ob}
+        out=[n for n in names if isinstance(n,str)]
+        for uid in uids:
+            node=nodes.get(uid)
+            if not node or node.layer.exclude or not cancel and uid in self.done:continue
+            self.done.add(uid)
+            if self.kind!='eye':
+                out+=node.names()
+                continue
+            if not cancel:self.old[uid]=node.layer.hide_viewport
+            node.layer.hide_viewport=self.old[uid] if cancel else self.want
+        return out
+
     def move(self,view,ctx,y):
         low,high=sorted((self.last,y))
         self.last=y
-        names=[n for a,b,n in self.rows if low<b and high>=a and n not in self.old]
+        names=[n for a,b,n in self.rows if low<b and high>=a and n not in self.old and n not in self.done]
         if names:self.visit(view,ctx,names)
 
     def finish(self,view,ctx,cancel):
@@ -550,7 +590,8 @@ def special_rows(view,ob,mode,selection):
                 owner,path=(c.owner,c.curve.data_path) if isinstance(c,RelatedCurve) else (ob,p)
                 if (mode in ('UU','E') or mode=='EE' and fx.state(owner,path,i)
                         or mode=='SS' and (ob.name,p,i) in selection):rows.add((p,i))
-    return frozenset(rows|{('#',mode)}) if rows else None
+    from . import effects,text_anim
+    return frozenset(rows|{('#',mode)}) if rows or mode=='E' and (effects.listing(ob) or text_anim.modifier(ob)) else None
 
 
 def reveal_expressions(view,ctx,matches):

@@ -358,6 +358,99 @@ def offset_rows(obj,clipboard):
     return converted,missing
 
 
+def paste_targets(ctx,clipboard,names):
+    """Clipboard rows for the layers they go to, and the layers that are not the source.
+
+    One copied layer goes to every selected layer, several go to as many others in list order."""
+    objects={o.session_uid:o for o in ctx.scene.objects}
+    rank={o.session_uid:i for i,o in enumerate(layer_order(ctx.view_layer.objects))}
+    order=lambda uids:sorted(uids,key=lambda uid:rank.get(uid,len(rank)))
+    sources=order({row[0] for row in clipboard})
+    chosen=order({o.session_uid for n in names if (o:=ctx.view_layer.objects.get(n))})
+    if not chosen or set(chosen)<=set(sources) or len(sources)==1 and sources[0] in chosen:
+        if any(uid not in objects for uid in sources):raise ValueError('找不到原图层，请选择要粘贴到的图层')
+        return clipboard,set()
+    if len(sources)==1:pairs=[(sources[0],uid) for uid in chosen]
+    elif len(sources)==len(chosen):pairs=list(zip(sources,chosen))
+    else:raise ValueError(f'复制了 {len(sources)} 个图层的关键帧，请选择 {len(sources)} 个图层再粘贴')
+    return tuple((goal,*row[1:]) for uid,goal in pairs for row in clipboard if row[0]==uid),{goal for uid,goal in pairs if goal!=uid}
+
+
+def companions(ob):
+    """Data that can hold animation for a layer."""
+    found=[ob.data,getattr(ob.data,'shape_keys',None)]
+    for slot in ob.material_slots:
+        if slot.material:found+=slot.material,slot.material.node_tree
+    return [x for x in found if x]
+
+
+def direct_paste(scene,clipboard,foreign):
+    """Paste over keys at the same frames, and start channels the layer does not animate yet.
+
+    Another layer takes what it has. Returns the pasted keys and the number of channels left out."""
+    from . import curves,related_curves,props,opacity,comps,paste_keyframes,action_slot_shared,OPACITY_TYPES,VIS
+    if not clipboard:raise ValueError('请先在 PotatoKey 中复制关键帧')
+    objects={o.session_uid:o for o in scene.objects}
+    rows,create,reasons=[],[],[]
+    for uid,path,axis,data in clipboard:
+        ob=objects.get(uid)
+        if not ob:raise ValueError('找不到原图层，请重新复制')
+        if ob.pm_lock or ob.library or not ob.is_editable:raise ValueError(f'「{ob.name}」已锁定或来自链接库')
+        try:
+            owner,raw=ob,path
+            if path.startswith('@'):
+                source,_,raw=path[1:].partition(':')
+                source=int(source)
+                near=companions(ob)
+                if uid in foreign:
+                    # The same material already moves with the copied layer.
+                    if any(x.session_uid==source for x in near):raise ValueError('两个图层共用同一份数据')
+                    live=[c.owner for c in related_curves(ob,True) if c.curve.data_path==raw and c.array_index==axis]
+                    owner=(live or [x for x in near if resolves(x,raw,axis)] or [None])[0]
+                    if owner and (owner.library or owner.users-int(owner.use_fake_user)>1):raise ValueError('多个对象共用此数据，请先独立化')
+                else:owner=next((x for x in near if x.session_uid==source),None)
+                if owner:path=f'@{owner.session_uid}:{raw}'
+                elif uid not in foreign:owner=ob  # A modifier's data: only its existing channel will do.
+            if not owner:raise ValueError('目标图层没有这个属性')
+            loose=raw!=path and owner==ob
+            if not any((c.data_path,c.array_index)==(path if loose else raw,axis) for c in (related_curves(ob,True) if loose else curves(owner))):
+                if loose or not resolves(owner,raw,axis):raise ValueError('目标图层没有这个属性')
+                if owner==ob:
+                    moves=raw.removeprefix('delta_') in ('location','rotation_euler','rotation_quaternion','rotation_axis_angle','scale')
+                    if moves and raw not in {p for p,_,_ in props(ob)} or raw=='color' and ob.type not in OPACITY_TYPES and not comps.is_layer(ob) or (
+                            raw in VIS and ob.pm_span):raise ValueError('目标图层没有这个属性')
+                ad=owner.animation_data
+                if ad and (ad.nla_tracks or ad.action and (ad.action.library or action_slot_shared(owner))):raise ValueError('目标通道被锁定、共享或由其他动画控制')
+                if ad and any(c.data_path==raw and c.array_index==axis for c in ad.drivers):raise ValueError('目标通道已有表达式')
+                create.append((ob,owner,raw,axis))
+        except ValueError as exc:
+            if uid not in foreign:raise
+            reasons.append(str(exc))
+            continue
+        rows.append((uid,path,axis,data))
+    if not rows:raise ValueError(reasons[0])
+    with ExitStack() as undo:
+        for owner in dict.fromkeys(owner for _,owner,_,_ in create):protect_tracks(undo,owner)
+        for ob,owner,raw,axis in create:
+            array=hasattr(owner.path_resolve(raw),'__len__')
+            if not owner.keyframe_insert(raw,index=axis if array else -1,frame=scene.frame_current_final):raise ValueError('无法创建目标通道')
+            next(c for c in curves(owner) if (c.data_path,c.array_index)==(raw,axis)).keyframe_points.clear()
+        def prepare():
+            for ob in dict.fromkeys(ob for ob,owner,raw,_ in create if owner==ob and raw=='color'):
+                revert=opacity(ob)
+                if revert:undo.callback(revert)
+        pasted=paste_keyframes(scene,rows,replace=True,before_write=prepare)
+        undo.pop_all()
+    return pasted,len(reasons)
+
+
+def resolves(owner,path,axis):
+    try:value=owner.path_resolve(path)
+    except ValueError:return False
+    if isinstance(value,str):return False
+    return axis<len(value) if hasattr(value,'__len__') else not axis and isinstance(value,(int,float))
+
+
 def offset_paste(scene,clipboard,target):
     from . import curves,paste_keyframes,opacity
     if not clipboard:raise ValueError('请先在 PotatoKey 中复制关键帧')
@@ -387,7 +480,7 @@ def offset_paste(scene,clipboard,target):
                 if any(p=='color' for p,i in missing):
                     revert=opacity(obj)
                     if revert:undo.callback(revert)
-        result=paste_keyframes(scene,converted,target,before_write=prepare)
+        result=paste_keyframes(scene,converted,target,True,before_write=prepare)
         undo.pop_all()
         return result
 
@@ -516,9 +609,101 @@ def source_span(ob,scene,a,b):
         if saved is not None:
             return min(a,saved[0]),max(b,saved[1])
         # Legacy layers lack move history. Infer only a shorter, contained strip.
-        if scene.frame_start<=a<=b<=scene.frame_end:
-            return scene.frame_start,scene.frame_end
+        from .workarea import comp
+        first,last=comp(scene)
+        if first<=a<=b<=last:return first,last
     return a,b
+
+def mobility(group,scene,op,keys_only=False):
+    """How each layer follows a dragged strip, and why the others cannot.
+
+    'span': it gets new in and out points. 'own': hidden or with a visibility animation of its own, which
+    moves along and stays in charge inside the strip. 'all': one action moves the strips of several layers."""
+    from . import guard,check_span,action_slot_shared,driven,OWN
+    modes,kept={},{}
+    members=set(group)
+    batch=len(group)>1 and op!='stagger'
+    for ob in group:
+        try:
+            guard(ob,True)
+            ad=ob.animation_data
+            shared=action_slot_shared(ob)
+            if shared and not (batch and op=='move' and set(ad.action_slot.users())<=members):
+                raise ValueError('多个对象共用同一动画槽，请先独立化')
+            if keys_only:
+                modes[ob.name]='keys'
+                continue
+            if driven(ob):
+                # An expression can not be trimmed, but it follows what it reads.
+                if op in ('left','right'):raise ValueError('图层使用了外部驱动')
+                modes[ob.name]='own'
+                continue
+            try:
+                check_span(ob,scene)
+                modes[ob.name]='span' if not shared else 'all' if ob.pm_span and OWN not in ob else 'own'
+            except ValueError:modes[ob.name]='own'
+        except ValueError as exc:
+            if not batch:raise
+            kept[ob.name]=str(exc)
+    return modes,kept
+
+def followers(steps):
+    """Tells whether an object outside of every scene is only on screen through layers that all move alike,
+    such as the source of collection instances."""
+    alike=len(set(steps.values()))==1
+    users=None
+    def follows(ob):
+        nonlocal users
+        if not alike or ob.users_scene:return False
+        if users is None:users=bpy.data.user_map()
+        seen={ob}
+        pending=[ob]
+        while pending:
+            for user in users.get(pending.pop(),()):
+                if user in seen or user in steps:continue
+                if isinstance(user,bpy.types.Scene) or isinstance(user,bpy.types.Object) and user.users_scene:return False
+                seen.add(user)
+                pending.append(user)
+        return True
+    return follows
+
+def carried(steps,scene):
+    """Animated materials, lenses, lights and other data that belong to the moving layers.
+
+    steps: layer -> frames. Returns {id: (owner, curves, frames)} and {layer name: reason} for data that has to stay."""
+    from . import related_curves,check_curve,action_slot_shared
+    found={}
+    for ob,d in steps.items():
+        for fc in related_curves(ob):
+            row=found.setdefault(fc.owner.session_uid,(fc.owner,ob,[],set(),set(),[]))
+            if row[1]==ob:row[2].append(fc)
+            row[3].add(d)
+            row[4].add(ob.name)
+            if fc.shared:row[5].append(True)
+    if not found:return {},{}
+    held=set()
+    if any(row[5] for row in found.values()):
+        follows=followers(steps)
+        for ob in bpy.data.objects:
+            if ob not in steps and not follows(ob):held.update(fc.owner.session_uid for fc in related_curves(ob))
+        def visit(tree,seen):
+            if not tree or tree.session_uid in seen:return
+            seen.add(tree.session_uid)
+            for node in tree.nodes:
+                if node.type=='GROUP':visit(node.node_tree,seen)
+        for world in bpy.data.worlds:visit(world.node_tree,held)
+        for other in bpy.data.scenes:visit(getattr(other,'compositing_node_group',None),held)
+    out,kept={},{}
+    for uid,(owner,_,rows,frames,names,_) in found.items():
+        try:
+            if owner.library or not owner.is_editable or rows[0].id_data.library:raise ValueError('链接数据不可编辑')
+            if uid in held or len(frames)>1:raise ValueError('多个对象共用此数据，请先独立化')
+            if action_slot_shared(owner):raise ValueError('多个对象共用同一动画槽，请先独立化')
+            if owner.animation_data.nla_tracks:raise ValueError('数据使用了 NLA 轨道')
+            for fc in rows:check_curve(fc,True)
+            out[uid]=owner,[fc.curve for fc in rows],next(iter(frames))
+        except ValueError as exc:kept.update((n,str(exc)) for n in names)
+    return out,kept
 
 def trim_regions(start,end,a,b,left,right,X):
     for first,last in ((start,a),(b+1,end+1)):
@@ -675,6 +860,12 @@ def command(view,ctx,op):
         else:
             if not op.startswith('pivot') and (view.solo or any(space.local_view for _,space in view.solo_areas())):
                 raise ValueError('请先退出独显或局部视图')
+            if op=='controller' and not view.layers and not view.obj:
+                from .arrange import null
+                view.apply_layer_selection(ctx,[null(ctx).name])
+                view.reveal=True
+                bpy.ops.ed.undo_push(message='PotatoKey · 新建空对象')
+                return
             objects=selected(view,ctx)
             if op=='pivot':
                 view.popup=('pivot',objects[0].name,*getattr(view,'mouse',(100,view.H)))
@@ -683,6 +874,10 @@ def command(view,ctx,op):
             if op=='split_layer':
                 made=split(ctx,objects)
                 label='分割图层'
+            elif op=='controller:each':
+                for o in objects:control_targets([o])
+                made=[c for o in objects for c in control(ctx,[o])]
+                label='每层各绑一个空对象'
             else:
                 plane,idx=op.split(':')[1:] if op.startswith('pivot:') else ('',4)
                 made=control(ctx,objects,plane,int(idx))

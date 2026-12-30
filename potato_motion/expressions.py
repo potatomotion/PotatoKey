@@ -6,6 +6,7 @@ import re
 import uuid
 import bpy
 from bpy.props import StringProperty, EnumProperty, BoolProperty
+from . import workarea
 from . import animated, curves, RelatedCurve, check_channel, props, factor, key_data, write_key, opacity, has_opacity, layer_props
 
 PREFIX='pmx_'
@@ -283,7 +284,7 @@ class Compiler:
             return a[j]
         if isinstance(n,ast.Attribute):
             if ast.unparse(n)=={'location':'transform.position','scale':'transform.scale','rotation_euler':'transform.rotation','color':'transform.opacity'}.get(self.path):return self.sample('frame')
-            special={'thisComp.numLayers':str(len(self.scene.objects)),'thisComp.duration':num((self.scene.frame_end-self.scene.frame_start+1)/float(self.fps)),
+            special={'thisComp.numLayers':str(len(self.scene.objects)),'thisComp.duration':num((lambda a,b:b-a+1)(*workarea.comp(self.scene))/float(self.fps)),
                      'project.numItems':str(len(bpy.data.objects)),'project.bitsPerChannel':self.scene.render.image_settings.color_depth,
                      'Math.PI':'pi','thisComp.frameDuration':'(1/'+self.fps+')','thisComp.frameRate':self.fps,
                      'thisComp.width':str(self.scene.render.resolution_x),'thisComp.height':str(self.scene.render.resolution_y)}

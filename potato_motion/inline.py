@@ -32,7 +32,7 @@ class Editor:
         name,path,i=self.token
         if i<0 and (name,path) in axes:return
         for j,(ob,k,c) in enumerate(rows):
-            if ob.name!=name or k in (-1,-4,-5,-6,-7,-8):continue
+            if ob.name!=name or k in (-1,-4,-5,-6,-7,-8) or k<-9:continue
             if c[0] is None:
                 if (c[1].data_path,c[1].array_index)!=(path,i):continue
             elif c[0]!=path or k!=-2 and c[2]!=i:continue
@@ -469,9 +469,7 @@ class MenuRows:
         return child
 
 def menu_surface(stamp,x,y,w,h,unit):
-    cx,cy=x+w/2,y+h/2
-    stamp(cx+1,cy-2,w+5,h+6,5,'menu_shadow')
-    stamp(cx,cy,w,h,3,'menu_bg',1/unit,'menu_edge')
+    stamp(x+w/2,y+h/2,w,h,3,'menu_bg',1/unit,'menu_edge')
 
 class Popup:
     def __init__(self,draw,ctx,title=''):
@@ -511,7 +509,7 @@ class Popup:
             # Translate before measuring. Never translate a scene name or code.
             from . import language
             if language.current(bpy.context)=='EN':
-                items=[(text if getattr(args,'cmd','').startswith(('comp:jump:','comp:switch:','comp:insert:','snippet:'))
+                items=[(text if getattr(args,'cmd','').startswith(('comp:jump:','comp:switch:','comp:insert:','snippet:','fxset:'))
                         else language.english(text),kind,icon,args) for text,kind,icon,args in items]
             blf.size(font,round(11*unit))
             pad=31

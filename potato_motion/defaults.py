@@ -145,6 +145,10 @@ def insert_key(owner,path,index,frame):
     return True
 
 def edit(o,key,frame,value=None):
+    if key.startswith('~'):
+        from . import effects
+        effects.key(o,key[1:],frame)
+        return
     if key!='RGB':
         path=scalar(o,key)
         owner,raw=binding(o,path)

@@ -37,7 +37,7 @@ def check(view,ctx,op,cache):
     elif op=='anchor_view' and not anchors.state:
         for obj in anchors.targets(view,ctx):
             origins.validate(motion.anchor_ref(obj))
-    elif op in ('controller','split_layer','comp:pack','duplicate','time_reverse'):
+    elif op in ('controller','controller:each','split_layer','comp:pack','duplicate','time_reverse'):
         if ctx.mode!='OBJECT' or ctx.screen.is_animation_playing or view.drag:
             return '请停止播放并回到物体模式'
         if op=='time_reverse':
@@ -49,10 +49,12 @@ def check(view,ctx,op,cache):
             names=view.layers or [o.name for o in ctx.selected_objects] or ([view.obj] if view.obj else [])
             if not names:return '请先选择图层'
             comps.preflight(ctx,{ctx.view_layer.objects[n] for n in names})
-        else:
+        elif op!='controller' or view.layers or view.obj:
             objects=motion.selected(view,ctx)
             if op=='split_layer':motion.split_spans(ctx,objects)
             elif op=='controller':motion.control_targets(objects)
+            elif op=='controller:each':
+                for o in objects:motion.control_targets([o])
             elif not any(o.name in view.filtered_layers for o in objects):return '请先选择图层'
     elif op.startswith('folder:'):
         from . import folders
@@ -110,19 +112,36 @@ DESCRIPTIONS={
     'mode1':'数值曲线 · 编辑属性值随时间的变化（2）',
     'mode2':'速度曲线 · 调整关键帧之间的速度（3）',
     'fitkeys':'有选中的关键帧就只适配它们，没选就适配整条曲线（F）',
+    'smart_fit':'自动调整曲线高度，保持时间范围。选中一个点看前后两段，选中多个点看选区',
+    'graph_options':'曲线显示高度、独显、手柄联调与连续性',
+    'graph_solo':'只显示当前曲线，再点一次恢复',
+    'batch_grips':'拖动所选关键帧的同侧手柄，按各段时长同步调整',
+    'join_keys':'平滑所选中间关键帧，拖动一侧时另一侧跟随',
+    'free_keys':'分开所选中间关键帧的两侧手柄',
+    'toggle_join':'平滑所选中间关键帧，再点一次分开手柄',
     'fit':'显示全部时间（Home）',
     'comp:back':'返回上级合成',
     'comp:menu':'合成 · 创建、切换或设置合成',
     'layers_menu':'图层 · 编辑图层、显示和时间范围',
     'keys_menu':'关键帧 · 复制、对齐和调整缓动',
+    'effects':'添加效果，Shift 空格打开快捷搜索',
+    'window:curves':'曲线库 · 存放和套用常用曲线（C）',
+    'window:align':'对齐 · 摄像机画面或世界 XYZ 轴（D）',
+    'window:stagger':'错帧 · 让图层依次先后开始',
+    'window:nulls':'空对象 · 新建并绑定所选图层',
     'layout':'行距和列宽 · 调整行高与数值间距',
     'shortcuts':'查看快捷键（Shift /）',
 }
 
 TIPS={
-    'folder':('分组','单击选中整组，双击改名，右键打开菜单'),
+    'fx_text':('文字动画','单击展开或使用，右键复制、重命名或删除'),
+    'fx_open':('效果','单击展开或收起参数，右键调整顺序或删除'),
+    'fx_toggle':('效果开关','单击启用或停用这个效果'),
+    'folder':('分组','单击选中整组，双击改名，上下拖改顺序，右键打开菜单'),
     'folder_focus':('分组','单击恢复显示全部图层'),
-    'folder_strip':('分组','单击选中整个分组'),
+    'folder_strip':('分组','左右拖动整组，拖两端改长度'),
+    'folder_left':('分组入点','拖动修剪整组的开头'),
+    'folder_right':('分组出点','拖动修剪整组的结尾'),
     'folder_fold':('分组','单击展开或收起分组'),
     'folder_eye':('可见性','单击显示或隐藏整组'),
     'folder_solo':('独显','单击切换整组，Alt 单击仅此组'),
