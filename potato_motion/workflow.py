@@ -485,6 +485,12 @@ def duplicate(view,ctx,unpack=None):
     view.redraw_views()
 
 
+def blur_layer(ob):
+    return ob is not None and ob.type in {'MESH','CURVE','FONT','SURFACE','META','CURVES','POINTCLOUD','VOLUME'} and hasattr(ob,'cycles')
+
+def blur_editable(ob):
+    return blur_layer(ob) and ob.is_editable and not ob.pm_lock and not ob.cycles.is_property_readonly('use_motion_blur')
+
 class SwitchStroke:
     """Paint a single target state, including rows skipped by fast mouse events."""
     def __init__(self,view,ctx,kind,name,y):
@@ -510,6 +516,7 @@ class SwitchStroke:
 
     def get(self,ob):
         if self.kind=='solo':return ob.session_uid in self.solo
+        if self.kind=='blur':return ob.cycles.use_motion_blur
         if self.kind=='eye':return ob.hide_get()
         return ob.pm_shy if self.kind=='shy' else ob.pm_lock
 
@@ -520,11 +527,13 @@ class SwitchStroke:
             ob=ctx.view_layer.objects.get(name)
             if not ob or not cancel and name in self.old:continue
             if self.kind in ('lock','shy') and not ob.is_editable:continue
+            if self.kind=='blur' and not cancel and not blur_editable(ob):continue
             if not cancel:self.old[name]=self.get(ob)
             value=self.old[name] if cancel else self.want
             if self.kind=='solo':
                 (chosen.add if value else chosen.discard)(ob.session_uid)
             elif self.kind=='eye':ob.hide_set(value)
+            elif self.kind=='blur':ob.cycles.use_motion_blur=value
             elif self.kind=='lock':ob.pm_lock=value
             else:ob.pm_shy=value
         if self.kind=='solo' and chosen!=view.solo:view.apply_solo(ctx,chosen)

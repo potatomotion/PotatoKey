@@ -413,13 +413,23 @@ def listing(view,ctx,entries,root=None):
     view.home=base.uid if base else ROOT
     # As in the Outliner it starts open, so a new file shows its layers.
     if base:view.folds.setdefault(base.uid,True)
-    top={ROOT,m.uid} if (m:=main(ctx,root)) else {ROOT}
+    # Blender needs this collection for instancing. In its own timeline it is
+    # the root, never a selectable or collapsible group around every layer.
+    content=main(ctx,root)
+    top={ROOT,content.uid} if content else {ROOT}
+    if content:
+        if view.isolated==content.uid:view.isolated=ROOT
+        view.folder_picks.discard(content.uid)
+        content.open=folder_open[content.uid]=True
     inner=view.inner=set()  # Folders and layers that can be taken out of a folder.
     if view.folder_picks:view.folder_picks={n.uid for n in root.walk() if not n.ob and live(view,ctx,n)}
     isolated,folds,old_leaves=view.isolated,view.folds,view.childless
     selected,picks=set(view.layers),view.folder_picks
     def emit(parent,folder,trail,hidden,veiled,picked=False):
         for node in parent.kids:
+            if node is content:
+                emit(node,folder,trail,hidden,veiled or node.layer.hide_viewport or node.col.hide_viewport,picked)
+                continue
             if not node.ob:
                 names=node.names()
                 if not names and not whole:continue

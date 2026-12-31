@@ -1,4 +1,4 @@
-bl_info = {"name":"PotatoKey","author":"Potato Studio","version":(2,6,13),"blender":(5,3,0),"location":"Timeline > Header > PotatoKey","category":"Animation"}
+bl_info = {"name":"PotatoKey","author":"Potato Studio","version":(2,6,15),"blender":(5,3,0),"location":"Timeline > Header > PotatoKey","category":"Animation"}
 import json, time, struct
 from . import language, updates, workarea, graph_view
 from pathlib import Path as _Path
@@ -4090,7 +4090,7 @@ class LayerColumns:
         self.full=L>=420
         # The tree starts right after the switches. A layer's color and number
         # sit inside its own row, so folders leave no empty columns.
-        self.name=74 if self.full else 68
+        self.name=89 if self.full else 83
         text=113 if self.full else 102 if self.serial else 74
         # Property rows use the area under the matte picker too. Reserve
         # three normal-width percentages before allocating the parent field.
@@ -5031,6 +5031,54 @@ class PM_View(bpy.types.Operator):
             self.popup=('bright',popup,*(position or getattr(self,'mouse',(30,self.H-10))))
             self.pop_hits=[]
             self.area.tag_redraw()
+    def blur_menu(self,ctx):
+        r=ctx.scene.render
+        def draw(menu,context):
+            def choice(label,cmd,on):
+                menu.layout.operator('pm.command',text=label,icon='CHECKMARK' if on else 'NONE').cmd='blur:'+cmd
+            choice('运动模糊','toggle',r.use_motion_blur)
+            menu.layout.separator()
+            for angle in (45,90,180,270,360):
+                choice('快门角度    '+str(angle)+'°','angle:'+str(angle),abs(360*r.motion_blur_shutter-angle)<.01)
+            menu.layout.separator()
+            for pos,label in (('START','快门起点'),('CENTER','快门居中'),('END','快门终点')):
+                choice(label,'position:'+pos,r.motion_blur_position==pos)
+            if r.engine=='CYCLES':
+                menu.layout.separator()
+                for steps in (1,2,3,4):
+                    choice('运动采样    '+str(2**steps+1),'steps:'+str(steps),False)
+            elif r.engine=='BLENDER_EEVEE':
+                menu.layout.separator()
+                for steps in (1,2,4,8):
+                    choice('时间步数    '+str(steps),'eevee:'+str(steps),context.scene.eevee.motion_blur_steps==steps)
+        self.open_menu(draw,title='运动模糊')
+
+    def blur_control(self,ctx,action):
+        s=ctx.scene
+        r=s.render
+        kind,_,val=action.partition(':')
+        if not s.is_editable:return self.say('场景不可编辑')
+        if kind=='steps' and r.engine=='CYCLES' and val in ('1','2','3','4'):
+            layers=[ctx.view_layer.objects.get(n) for n in (self.layers or [self.obj]) if n]
+            targets=[o.cycles for o in layers if workflow.blur_editable(o) and not o.cycles.is_property_readonly('motion_steps')]
+            if not targets:return self.say('请先选择可编辑的渲染图层')
+            if all(c.motion_steps==int(val) for c in targets):return
+            for c in targets:c.motion_steps=int(val)
+        elif kind=='toggle':r.use_motion_blur=not r.use_motion_blur
+        elif kind=='angle' and val in ('45','90','180','270','360'):
+            if r.motion_blur_shutter==int(val)/360:return
+            r.motion_blur_shutter=int(val)/360
+        elif kind=='position' and val in ('START','CENTER','END'):
+            if r.motion_blur_position==val:return
+            r.motion_blur_position=val
+        elif kind=='eevee' and r.engine=='BLENDER_EEVEE' and val in ('1','2','4','8'):
+            if s.eevee.motion_blur_steps==int(val):return
+            s.eevee.motion_blur_steps=int(val)
+        else:return
+        bpy.ops.ed.undo_push(message='PotatoKey · '+language.native('运动模糊'))
+        self.redraw_views()
+        if r.engine not in ('CYCLES','BLENDER_EEVEE'):self.say('已设置，使用 Cycles 或 EEVEE 渲染时生效')
+
     def layout_menu(self,ctx):
         def draw(menu,context):
             for n,label in ((18,'紧凑'),(20,'默认'),(24,'舒适'),(28,'宽松'),(32,'加宽'),(36,'最大')):
@@ -5998,7 +6046,16 @@ class PM_View(bpy.types.Operator):
         hit(0,top,L,20,'columns')
         # Switches, label, index, name, values, keys and parent.
         eye,solo,lock,shy=(20,33,46,60) if cols.full else (18,30,42,55)
-        switches=cols.name-6
+        switches=cols.name-21
+        blur_x=switches+7
+        blur_master=s.render.use_motion_blur
+        def blur_icon(cy,enabled,col):
+            # Three overlapping exposures with the leading disc in focus.
+            for dx,alpha in ((-3,.35),(0,.62),(3,1.)):
+                ink=fade(col,alpha)
+                if enabled:dot(blur_x+dx,cy,3.35,ink)
+                else:
+                    line([(blur_x+dx+3.15*math.cos(i*math.pi/6),cy+3.15*math.sin(i*math.pi/6)) for i in range(13)],ink,1)
         fold=cols.name+2
         # Inside a layer's row, from its tree position: arrow, color, number, icon, name.
         tag_at_x,serial_at=17,27
@@ -6022,6 +6079,9 @@ class PM_View(bpy.types.Operator):
         if self.hide_shy:rounded(shy-7,hy-7,14,14,'name_focus',2)
         shy_icon(hy,self.hide_shy,True)
         hit(shy-7,top+1,14,18,'shy_all')
+        if blur_master:rounded(blur_x-7,hy-7,14,14,'name_focus',2)
+        blur_icon(hy,blur_master,'guide' if blur_master else DIM)
+        hit(switches,top+1,15,18,'blur_all')
         hit(fold-6,top+1,15,18,'fold_all')
         line([(tag-5,hy+5),(tag+1,hy+5),(tag+6,hy),(tag+1,hy-5),(tag-5,hy+1),(tag-5,hy+5)],DIM,1.2)
         dot(tag-2,hy+2,.95,DIM)
@@ -6671,6 +6731,14 @@ class PM_View(bpy.types.Operator):
                     hit(lock_left,ry,(lock+shy)/2-lock_left,rh,'lock',obj.name)
                     shy_icon(y+13,obj.pm_shy)
                     hit((lock+shy)/2,ry,switches-(lock+shy)/2,rh,'shy',obj.name)
+                    if workflow.blur_layer(obj):
+                        enabled=obj.cycles.use_motion_blur
+                        if s.render.engine=='CYCLES':
+                            blur_icon(y+13,enabled,'guide' if enabled and blur_master else DIM)
+                            hit(switches,ry,15,rh,'blur',obj.name)
+                        else:
+                            line([(blur_x-3,y+13),(blur_x+3,y+13)],'muted',1)
+                            hit(switches,ry,15,rh,'blur_unavailable')
                     tag=tree_left+tag_at_x
                     shade=folders.tint(ctx,obj.instance_collection) if obj.pm_label==20 and comps.is_layer(obj) else None
                     box(tag-6,y+7,12,12,shade or layer_color(obj))
@@ -10351,6 +10419,10 @@ class PM_View(bpy.types.Operator):
             previous=self.layout_click
             self.layout_click=None
             control=self.pick_at(x,y)
+            if control and control[0]=='blur_all':
+                if e.type=='RIGHTMOUSE':self.blur_menu(ctx)
+                else:self.blur_control(ctx,'toggle')
+                return run
             if control and control[0] in ('clock','search','clear',*_column_fields,'row_height','columns','fold_all','shy_all'):
                 self.last_name_click=('',0.,0.,0.)
                 op=control[0]
@@ -10441,7 +10513,7 @@ class PM_View(bpy.types.Operator):
                     self.begin_name(s.objects[hit[1]])
                     return run
                 self.last_name_click=(hit[1],now,x,y)
-        if e.value!='PRESS' and not (e.type=='LEFTMOUSE' and e.value=='DOUBLE_CLICK' and (self.pending_link or e.shift or e.ctrl or (hit and hit[0] in ('key_button','insert','channel_key','channel_value','eye','lock','shy','expand','transform','extra','section','fx_open','fx_more','fx_toggle','fx_bool','fx_text','solo','solo_clear','move','left','right')))):
+        if e.value!='PRESS' and not (e.type=='LEFTMOUSE' and e.value=='DOUBLE_CLICK' and (self.pending_link or e.shift or e.ctrl or (hit and hit[0] in ('key_button','insert','channel_key','channel_value','eye','lock','shy','blur','expand','transform','extra','section','fx_open','fx_more','fx_toggle','fx_bool','fx_text','solo','solo_clear','move','left','right')))):
             return pas if e.type not in ('LEFTMOUSE','RIGHTMOUSE') else run
         op=''
         if (self.mode and x>=self.L and y<self.bounds[3] and e.type=='G'
@@ -10627,7 +10699,13 @@ class PM_View(bpy.types.Operator):
             if op=='solo_clear':
                 self.end_solo()
                 return run
-            if op in ('eye','lock','shy','solo'):
+            if op=='blur_unavailable' or op=='blur' and s.render.engine!='CYCLES':
+                self.say('逐层运动模糊仅适用于 Cycles')
+                return run
+            if op=='blur' and not workflow.blur_editable(s.objects.get(args[1])):
+                self.say('请先解锁图层或独立化链接对象')
+                return run
+            if op in ('eye','lock','shy','solo','blur'):
                 if op=='solo' and e.alt:self.toggle_solo(ctx,args[1],True)
                 elif op=='solo' and ctx.mode!='OBJECT':self.report({'INFO'},'请在物体模式切换独显')
                 else:self.drag=('switch',workflow.SwitchStroke(self,ctx,op,args[1],y)),x,y
@@ -10980,6 +11058,9 @@ class PM_View(bpy.types.Operator):
         reason=interaction.unavailable(self,ctx,op)
         if reason:
             self.say(reason)
+            return run
+        if op.startswith('blur:'):
+            self.blur_control(ctx,op[5:])
             return run
         if op=='anchor_view':
             anchors.begin(self,ctx)

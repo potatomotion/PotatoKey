@@ -242,6 +242,20 @@ _EN=dict(line.split('|',1) for line in """
 旋转|Rotation
 缩放|Scale
 四元数|Quaternion
+运动模糊|Motion Blur
+图层运动模糊|Layer Motion Blur
+单击切换渲染总开关，右键设置快门和采样|Click to toggle render blur. Right-click for shutter and sampling.
+单击或拖动切换，需开启渲染总开关|Click or drag to toggle. Requires global motion blur.
+逐层运动模糊仅适用于 Cycles|Per-layer motion blur requires Cycles
+已设置，使用 Cycles 或 EEVEE 渲染时生效|Set for rendering in Cycles or EEVEE
+请先选择可编辑的渲染图层|Select editable render layers first
+场景不可编辑|Scene is read-only
+快门角度|Shutter Angle
+快门起点|Shutter Start
+快门居中|Shutter Center
+快门终点|Shutter End
+运动采样|Motion Samples
+时间步数|Time Steps
 不透明度|Opacity
 增量|Delta
 增量位置|Delta Location

@@ -45,6 +45,7 @@
 - **三维运动路径 & 27 点换锚点**：支持开启空间路径在 3D 视图直接拖弯轨迹、沿路径朝向；按 `Y` 弹出 27 点快速切换三维锚点（不跳位，按住 `Ctrl` 吸附顶点）。
 - **文字动画**：文字图层可以像 AE 那样逐字做位置、缩放、旋转、字距、填色等动画，自带预设，支持路径文字。
 - **侧栏和搜索条**：`Shift + N` 打开侧栏，放着曲线库、对齐、错帧和空对象；`Shift + Space` 打开搜索条，可以加效果、拍快照。
+- **运动模糊**：时间线表头点一下就能开关，右键选快门角度和快门位置；用 Cycles 渲染时还能逐层开关。
 - **拖线绑父级 & 模型遮罩**：直接从「父级」「遮罩」列拖螺旋图标到目标模型，支持交集/差集裁剪。
 
 > 配合 **[PotatoDrop](https://github.com/potatomotion/PotatoDrop)** 一起用：AE 里做好的动画一键传进 Blender 后，可直接在 PotatoKey 里继续调曲线和节奏。
@@ -112,6 +113,7 @@ python potatokey-setup\package.py
 - **3D Motion Paths & 27-Point Anchor**: Bend spatial paths in the 3D Viewport with auto-orient, and press `Y` to move the 3D anchor without shifting object position.
 - **Text Animation**: Animate text layers letter by letter, as in After Effects: position, scale, rotation, tracking, fill and more, with presets and text on a path.
 - **Sidebar & Quick Search**: `Shift + N` opens curves, align, stagger and nulls. `Shift + Space` adds effects and takes snapshots.
+- **Motion Blur**: Toggle it from the timeline header and right-click for shutter angle and position. With Cycles, you can also switch it per layer.
 - **Pick-Whip Parenting & 3D Mattes**: Drag pick-whips to parent layers or clip objects with intersection/difference mattes.
 
 Works great alongside **[PotatoDrop](https://github.com/potatomotion/PotatoDrop)** (Illustrator / After Effects / Blender bridge).
